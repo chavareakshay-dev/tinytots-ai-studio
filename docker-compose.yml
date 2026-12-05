@@ -1,0 +1,68 @@
+x-app-environment: &app-environment
+  NODE_ENV: production
+  # SQLite file lives on the named volume below. Swap for a PostgreSQL URL
+  # after migrating the schema (see docs/DATABASE.md).
+  DATABASE_URL: "file:/data/tinytots.db"
+  APP_URL: "${APP_URL:-http://localhost:3000}"
+  AUTH_SESSION_TTL_DAYS: "${AUTH_SESSION_TTL_DAYS:-7}"
+  AUTH_PASSWORD_ROUNDS: "${AUTH_PASSWORD_ROUNDS:-12}"
+  # Never expose reset links in production.
+  AUTH_DEV_RETURN_RESET_LINK: "false"
+  AI_SCRIPT_PROVIDER: "mock"
+  AI_IMAGE_PROVIDER: "mock"
+  AI_VIDEO_PROVIDER: "mock"
+  AI_VOICE_PROVIDER: "mock"
+  AI_PROVIDER_TIMEOUT_MS: "60000"
+  STORAGE_DIR: "/data/storage"
+  FFMPEG_PATH: "ffmpeg"
+  FFPROBE_PATH: "ffprobe"
+  # Production uses the separate `worker` service below, never the inline hook.
+  WORKER_INLINE: "false"
+  WORKER_POLL_MS: "${WORKER_POLL_MS:-2000}"
+  WORKER_STALE_MS: "${WORKER_STALE_MS:-300000}"
+
+services:
+  web:
+    build: .
+    image: tinytots-ai-studio:phase5
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      <<: *app-environment
+      # Used only when you run `docker compose exec web npm run db:seed`.
+      SEED_ADMIN_EMAIL: "${SEED_ADMIN_EMAIL:-}"
+      SEED_ADMIN_PASSWORD: "${SEED_ADMIN_PASSWORD:-}"
+      SEED_ADMIN_NAME: "${SEED_ADMIN_NAME:-Studio Admin}"
+      SEED_DEMO_EMAIL: ""
+      SEED_DEMO_PASSWORD: ""
+    volumes:
+      - tinytots-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    build: .
+    image: tinytots-ai-studio:phase5
+    restart: unless-stopped
+    command: ["sh", "-c", "npm run worker"]
+    environment:
+      <<: *app-environment
+    volumes:
+      - tinytots-data:/data
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  tinytots-data:

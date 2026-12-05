@@ -1,0 +1,209 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ring: var(--ring);
+
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 12px 32px -24px rgb(28 25 23 / 0.35);
+  --shadow-pop: 0 16px 48px -20px rgb(28 25 23 / 0.35);
+
+  --radius-xl: 0.875rem;
+}
+
+:root {
+  --background: #faf8f4;
+  --surface: #ffffff;
+  --surface-muted: #f3efe8;
+  --foreground: #1b1917;
+  --muted: #6d675f;
+  --border: #e7e1d7;
+  --border-strong: #d6cec1;
+  --primary: #df5f3c;
+  --primary-hover: #c54d2c;
+  --primary-soft: #fdeee8;
+  --on-primary: #fffaf6;
+  --accent: #2c6a5e;
+  --accent-soft: #e6f1ee;
+  --success: #2f7d4f;
+  --success-soft: #e8f4ec;
+  --warning: #96620f;
+  --warning-soft: #fbf1dc;
+  --danger: #b3362b;
+  --danger-soft: #fbeae8;
+  --ring: #df5f3c;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #121110;
+  --surface: #1a1816;
+  --surface-muted: #221f1c;
+  --foreground: #f4efe8;
+  --muted: #a9a199;
+  --border: #2e2a25;
+  --border-strong: #413b33;
+  --primary: #ef7452;
+  --primary-hover: #f78d6d;
+  --primary-soft: #2a1c17;
+  --on-primary: #1c100b;
+  --accent: #7db9aa;
+  --accent-soft: #172724;
+  --success: #7fbf98;
+  --success-soft: #16241b;
+  --warning: #e0b067;
+  --warning-soft: #2a2114;
+  --danger: #ef8b80;
+  --danger-soft: #2b1715;
+  --ring: #ef7452;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings:
+      "cv02" 1,
+      "cv03" 1,
+      "cv04" 1,
+      "cv11" 1;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: none;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .bg-dots {
+    background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .animate-enter {
+    animation: tt-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-enter-delayed {
+    animation: tt-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
+
+@keyframes tt-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tt-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tt-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes tt-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tt-sheet-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

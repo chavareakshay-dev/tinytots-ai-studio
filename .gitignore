@@ -1,0 +1,60 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# builds
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# environment (every env file and variant; only the template is tracked)
+# `.env*` covers .env, .env.local, .env.production, .env.staging,
+# .env.development, .env.test, .env.backup, .env.old, .envrc and similar.
+.env*
+!.env.example
+# dotenv-style file without a leading dot
+/env
+
+# databases
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+prisma/*.db
+prisma/*.db-journal
+prisma/*.db-shm
+prisma/*.db-wal
+prisma/migrations/dev.db*
+
+# generated
+apps/web/next-env.d.ts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.vitest/
+
+# storage / media
+storage/
+.e2e-storage/
+.test-storage/
+public/generated/
+
+# operational backups (npm run db:backup writes full database copies here)
+backups/
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# editors / os
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.npm-cache/

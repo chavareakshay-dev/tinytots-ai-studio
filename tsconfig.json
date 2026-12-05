@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "preserve",
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "incremental": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./apps/web/src/*"],
+      "@tinytots/shared": ["./packages/shared/src/index.ts"],
+      "@tinytots/validation": ["./packages/validation/src/index.ts"],
+      "@tinytots/database": ["./packages/database/src/index.ts"],
+      "@tinytots/ai-core": ["./packages/ai-core/src/index.ts"],
+      "@tinytots/video-engine": ["./packages/video-engine/src/index.ts"],
+      "@tinytots/video-engine/worker": ["./packages/video-engine/src/worker.ts"]
+    }
+  }
+}

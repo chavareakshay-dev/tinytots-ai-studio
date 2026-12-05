@@ -1,0 +1,401 @@
+// TinyTots AI Studio — database schema
+//
+// Phase 1 uses SQLite for zero-cost local development. The schema deliberately
+// avoids SQLite-only constructs so it can move to PostgreSQL later:
+//   * Enums are stored as validated strings (SQLite has no native enums).
+//   * No native type attributes (e.g. @db.Text) are used.
+//   * Every model has explicit timestamps and ownership where relevant.
+//
+// See docs/DATABASE.md for relationships, indexing and migration notes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String
+  name            String
+  role            String    @default("USER") // USER | ADMIN
+  status          String    @default("ACTIVE") // ACTIVE | SUSPENDED
+  plan            String    @default("FREE") // FREE | CREATOR | STUDIO
+  planUpdatedAt   DateTime?
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  profile                Profile?
+  projects               Project[]
+  sessions               Session[]
+  passwordResetTokens    PasswordResetToken[]
+  providerConfigurations ProviderConfiguration[]
+  usageLogs              UsageLog[]
+  renderingJobs          RenderingJob[]
+  audioAssets            AudioAsset[]
+  subscription          Subscription?
+  auditLogs             AuditLog[]
+
+  @@index([role])
+  @@index([status])
+}
+
+model Subscription {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  plan                 String // FREE | CREATOR | STUDIO
+  status               String // ACTIVE | TRIALING | PAST_DUE | CANCELED | INCOMPLETE
+  provider             String // self_hosted | stripe
+  externalId          String?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean  @default(false)
+  metadataJson        String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model Profile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  bio       String?
+  avatarUrl String?
+  timezone  String   @default("UTC")
+  locale    String   @default("en")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  userAgent  String?
+  ipHash     String?
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Content
+// ---------------------------------------------------------------------------
+
+model Project {
+  id            String    @id @default(cuid())
+  userId        String
+  title         String
+  description   String?
+  status        String    @default("DRAFT") // DRAFT | IN_PROGRESS | COMPLETED | ARCHIVED
+  language      String    @default("en")
+  targetAge     String?
+  aspectRatio   String    @default("16:9")
+  resolution    String    @default("1080p")
+  coverImageUrl String?
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  script        Script?
+  scenes        Scene[]
+  characters    Character[]
+  audioAssets   AudioAsset[]
+  renderingJobs RenderingJob[]
+  usageLogs     UsageLog[]
+
+  @@index([userId, deletedAt])
+  @@index([userId, updatedAt])
+  @@index([status])
+}
+
+model Script {
+  id        String   @id @default(cuid())
+  projectId String   @unique
+  content   String
+  source    String   @default("MANUAL") // MANUAL | AI
+  provider  String?
+  language  String   @default("en")
+  wordCount Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Scene {
+  id                  String   @id @default(cuid())
+  projectId           String
+  orderIndex          Int
+  title               String?
+  description         String?
+  narration           String?
+  visualPrompt        String?
+  cameraDirection     String?
+  animationInstruction String?
+  durationSeconds     Float?
+  status              String   @default("PENDING") // PENDING | PROCESSING | COMPLETED | FAILED | CANCELLED
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  characters      Character[]
+  generatedImages GeneratedImage[]
+  generatedVideos GeneratedVideo[]
+  voiceover       Voiceover?
+
+  @@unique([projectId, orderIndex])
+  @@index([projectId])
+  @@index([status])
+}
+
+model Character {
+  id          String   @id @default(cuid())
+  projectId   String
+  name        String
+  description String
+  appearance  String?
+  voiceId     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assets  CharacterAsset[]
+  scenes  Scene[]
+  images  GeneratedImage[]
+
+  @@index([projectId])
+}
+
+model CharacterAsset {
+  id          String   @id @default(cuid())
+  characterId String
+  kind        String   @default("REFERENCE") // REFERENCE | SHEET | EXPRESSION
+  filePath    String
+  mimeType    String
+  sizeBytes   Int
+  width       Int?
+  height      Int?
+  createdAt   DateTime @default(now())
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@index([characterId])
+}
+
+// ---------------------------------------------------------------------------
+// Generated media
+// ---------------------------------------------------------------------------
+
+model GeneratedImage {
+  id             String   @id @default(cuid())
+  sceneId        String
+  characterId    String?
+  provider       String
+  model          String?
+  prompt         String
+  negativePrompt String?
+  filePath       String?
+  /** Inline SVG preview for labelled mock providers. Never a real asset. */
+  previewDataUri String?
+  width          Int?
+  height         Int?
+  seed           Int?
+  status         String   @default("PENDING") // PENDING | PROCESSING | COMPLETED | FAILED | CANCELLED
+  isSelected     Boolean  @default(false)
+  errorMessage   String?
+  durationMs     Int?
+  metadataJson   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  scene     Scene      @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  character Character? @relation(fields: [characterId], references: [id], onDelete: SetNull)
+
+  @@index([sceneId, status])
+  @@index([sceneId, isSelected])
+  @@index([characterId])
+}
+
+model GeneratedVideo {
+  id              String   @id @default(cuid())
+  sceneId         String
+  provider        String
+  model           String?
+  prompt          String?
+  filePath        String?
+  durationSeconds Float?
+  width           Int?
+  height          Int?
+  status          String   @default("PENDING") // PENDING | PROCESSING | COMPLETED | SIMULATED | FAILED | CANCELLED
+  errorMessage    String?
+  metadataJson    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  scene Scene @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+
+  @@index([sceneId, status])
+}
+
+model Voiceover {
+  id              String   @id @default(cuid())
+  sceneId         String   @unique
+  provider        String
+  voiceId         String
+  language        String   @default("en")
+  text            String
+  filePath        String?
+  mimeType        String?
+  durationSeconds Float?
+  status          String   @default("PENDING")
+  errorMessage    String?
+  metadataJson    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  scene Scene @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+}
+
+model AudioAsset {
+  id              String   @id @default(cuid())
+  projectId       String
+  userId          String?
+  kind            String   @default("MUSIC") // MUSIC | SFX | NARRATION
+  name            String
+  filePath        String
+  durationSeconds Float?
+  source          String?
+  license         String?
+  createdAt       DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, kind])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Pipeline + operations
+// ---------------------------------------------------------------------------
+
+model RenderingJob {
+  id            String    @id @default(cuid())
+  projectId     String
+  userId        String
+  status        String    @default("PENDING") // PENDING | PROCESSING | COMPLETED | FAILED | CANCELLED
+  progress      Int       @default(0)
+  resolution    String    @default("1080p")
+  format        String    @default("mp4")
+  outputPath    String?
+  errorMessage  String?
+  attempts      Int       @default(0)
+  startedAt     DateTime?
+  heartbeatAt   DateTime?
+  completedAt   DateTime?
+  metadataJson  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status])
+  @@index([projectId, createdAt])
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+model ProviderConfiguration {
+  id           String   @id @default(cuid())
+  userId       String
+  kind         String // SCRIPT | IMAGE | VIDEO | VOICE
+  provider     String
+  isEnabled    Boolean  @default(true)
+  settingsJson String? // Non-secret settings only. Secrets live in env vars.
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, provider])
+  @@index([userId])
+}
+
+model UsageLog {
+  id           String   @id @default(cuid())
+  userId       String
+  projectId    String?
+  kind         String // SCRIPT | IMAGE | VIDEO | VOICE | RENDER
+  provider     String
+  status       String   @default("SUCCESS") // SUCCESS | FAILED | CANCELLED
+  units        Int      @default(1)
+  costCents    Int      @default(0)
+  errorCode    String?
+  metadataJson String?
+  createdAt    DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([provider, createdAt])
+  @@index([projectId])
+}
+
+// ---------------------------------------------------------------------------
+// SaaS operations (Phase 6)
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String // e.g. AUTH_LOGIN, AUTH_RESET_REQUEST, ADMIN_ACCESS_UPDATE, BILLING_PLAN_UPDATE
+  targetType  String? // e.g. USER, SUBSCRIPTION, PROJECT
+  targetId    String?
+  ipHash      String?
+  metadataJson String?
+  createdAt   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+}
